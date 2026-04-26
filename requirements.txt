@@ -1,0 +1,11 @@
+edge-tts
+numpy
+requests
+python-dotenv
+faster-whisper
+google-genai
+google-auth
+google-auth-oauthlib
+google-api-python-client
+moviepy
+Pillow
