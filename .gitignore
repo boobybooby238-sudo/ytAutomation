@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+.secrets/
 token.json
 client_secret*.json
 credentials.json

@@ -15,7 +15,7 @@ SETUP INSTRUCTIONS:
    - macOS:         brew install ffmpeg
    - Windows:       https://ffmpeg.org/download.html
 
-3. Fill in your API keys below (PEXELS_API_KEY)
+3. Copy .env.example to .env and add your own API keys there.
 
 USAGE:
 ──────
@@ -23,7 +23,7 @@ USAGE:
        --audio path/to/hindi_narration.mp3 \
        --output final_video.mp4
 
-   Or edit the CONFIG section and run directly.
+   Or pass overrides at runtime and keep secrets out of source control.
 """
 
 import os
@@ -73,7 +73,7 @@ load_dotenv()
 _TRANSLATOR_WARNING_EMITTED = False
 
 # ─────────────────────────────────────────────────────────────────────────────
-# CONFIGURATION  ← Fill in your keys here
+# CONFIGURATION  <- prefer .env for secrets
 # ─────────────────────────────────────────────────────────────────────────────
 CONFIG = {
     # ── API Keys ──────────────────────────────────────────────────────────────

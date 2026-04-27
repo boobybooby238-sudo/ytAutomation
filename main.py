@@ -49,7 +49,9 @@ UPLOAD_TO_YOUTUBE = os.getenv("UPLOAD_TO_YOUTUBE", "false").strip().lower() in {
 OUTPUT_FOLDER = Path("output")
 IMAGE_FOLDER = OUTPUT_FOLDER / "images"
 VIDEO_FOLDER = OUTPUT_FOLDER / "videos"
-TOKEN_FILE = Path("token.json")
+TOKEN_FILE = Path(os.getenv("YOUTUBE_TOKEN_FILE", ".secrets/token.json"))
+YOUTUBE_CREDENTIALS_FILE = os.getenv("YOUTUBE_CREDENTIALS_FILE", ".secrets/credentials.json").strip()
+YOUTUBE_PRIVACY_STATUS = os.getenv("YOUTUBE_PRIVACY_STATUS", "private").strip().lower()
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 VIDEO_SIZE = (1280, 720)
 USER_AGENT = "YoutubeAutomationBot/1.0 (https://example.local)"
@@ -71,6 +73,7 @@ WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "te")
 WHISPER_MODEL_DIR = OUTPUT_FOLDER / "whisper"
 MIN_CUE_DURATION = float(os.getenv("MIN_CUE_DURATION", "1.0"))
 MIN_WHISPER_COVERAGE = float(os.getenv("MIN_WHISPER_COVERAGE", "60"))
+ALLOWED_PRIVACY_STATUSES = {"private", "unlisted", "public"}
 
 # ── FIX p1: Media fetch concurrency ──────────────────────────────────────────
 # Controls how many Pexels/Wikipedia requests run in parallel.
@@ -115,16 +118,30 @@ class TimedWord:
     end: float
 
 
+def is_nonempty_file(path: Path) -> bool:
+    return path.is_file() and path.stat().st_size > 0
+
+
 def find_credentials_file() -> Path:
-    if Path("credentials.json").exists():
+    configured_path = Path(YOUTUBE_CREDENTIALS_FILE)
+    if is_nonempty_file(configured_path):
+        return configured_path
+
+    secret_dir = configured_path.parent if configured_path.parent != Path("") else Path(".")
+    secret_dir_matches = sorted(path for path in secret_dir.glob("client_secret*.json") if is_nonempty_file(path))
+    if secret_dir_matches:
+        return secret_dir_matches[0]
+
+    if is_nonempty_file(Path("credentials.json")):
         return Path("credentials.json")
 
-    matches = sorted(glob.glob("client_secret*.json"))
+    matches = sorted(path for path in glob.glob("client_secret*.json") if is_nonempty_file(Path(path)))
     if matches:
         return Path(matches[0])
 
     raise FileNotFoundError(
-        "No OAuth client file found. Put credentials.json or client_secret*.json in the project folder."
+        "No OAuth client file found. Put your file at "
+        f"{configured_path} or place credentials.json / client_secret*.json in the project folder."
     )
 
 
@@ -2309,6 +2326,11 @@ def write_run_manifest(manifest_path: Path, payload: dict):
 
 
 def get_youtube_service():
+    if YOUTUBE_PRIVACY_STATUS not in ALLOWED_PRIVACY_STATUSES:
+        raise ValueError(
+            "Invalid YOUTUBE_PRIVACY_STATUS. Use one of: private, unlisted, public."
+        )
+
     credentials_file = find_credentials_file()
     creds = None
     if TOKEN_FILE.exists():
@@ -2319,6 +2341,7 @@ def get_youtube_service():
         else:
             flow = InstalledAppFlow.from_client_secrets_file(str(credentials_file), SCOPES)
             creds = flow.run_local_server(port=0)
+        TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
     return build("youtube", "v3", credentials=creds)
 
@@ -2345,7 +2368,7 @@ def _legacy_upload_to_youtube_unused(
             "categoryId": "22",
             "defaultLanguage": "te",
         },
-        "status": {"privacyStatus": "public"},
+        "status": {"privacyStatus": YOUTUBE_PRIVACY_STATUS},
     }
 
     media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True)
@@ -2382,7 +2405,7 @@ def upload_to_youtube(
             "categoryId": "22",
             "defaultLanguage": "te",
         },
-        "status": {"privacyStatus": "public"},
+        "status": {"privacyStatus": YOUTUBE_PRIVACY_STATUS},
     }
 
     media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True)
